@@ -155,7 +155,7 @@ void ejecutar_RR(vector<Process> &procs, int quantum) {
     }
 }
 
-// ---------- Mostrar tabla ----------
+// ---------- Mostrar tabla CPU ----------
 void mostrar_tabla(const vector<Process> &procs) {
     cout << left << setw(6) << "PID"
          << setw(10) << "Llegada"
@@ -194,7 +194,7 @@ void mostrar_tabla(const vector<Process> &procs) {
 }
 
 // -------------------------
-// Estructuras y funciones MEMORIA (First-Fit)
+// Estructuras y funciones MEMORIA
 // -------------------------
 struct Block {
     long inicio;
@@ -212,6 +212,7 @@ vector<Block> init_mem(long total) {
     return mem;
 }
 
+// ---------- First-Fit ----------
 bool first_fit(vector<Block> &mem, int pid, long tam) {
     for (size_t i = 0; i < mem.size(); i++) {
         if (mem[i].libre && mem[i].tam >= tam) {
@@ -229,6 +230,33 @@ bool first_fit(vector<Block> &mem, int pid, long tam) {
     return false;
 }
 
+// ---------- Best-Fit ----------
+bool best_fit(vector<Block> &mem, int pid, long tam) {
+    int idx = -1;
+    long mejor = numeric_limits<long>::max();
+
+    for (size_t i = 0; i < mem.size(); i++) {
+        if (mem[i].libre && mem[i].tam >= tam && mem[i].tam < mejor) {
+            mejor = mem[i].tam;
+            idx = i;
+        }
+    }
+
+    if (idx == -1) return false; // no hay bloque suficiente
+
+    long sobrante = mem[idx].tam - tam;
+    mem[idx].libre = false;
+    mem[idx].pid = pid;
+    mem[idx].tam = tam;
+
+    if (sobrante > 0) {
+        Block nuevo(mem[idx].inicio + tam, sobrante, true, -1);
+        mem.insert(mem.begin() + idx + 1, nuevo);
+    }
+    return true;
+}
+
+// Liberar memoria
 void liberar(vector<Block> &mem, int pid) {
     for (auto &b : mem) {
         if (!b.libre && b.pid == pid) {
@@ -236,7 +264,6 @@ void liberar(vector<Block> &mem, int pid) {
             b.pid = -1;
         }
     }
-    // fusionar bloques libres
     for (size_t i = 0; i + 1 < mem.size();) {
         if (mem[i].libre && mem[i+1].libre) {
             mem[i].tam += mem[i+1].tam;
@@ -247,6 +274,7 @@ void liberar(vector<Block> &mem, int pid) {
     }
 }
 
+// Mostrar memoria
 void mostrar_memoria(const vector<Block> &mem) {
     cout << "\nEstado de la memoria:\n";
     cout << left << setw(8) << "Inicio"
@@ -303,15 +331,26 @@ int main() {
     long memoria_total = read_int("\nTamaño total de memoria (bytes): ", 1);
     vector<Block> memoria = init_mem(memoria_total);
 
+    string estrategia;
+    while (true) {
+        cout << "Selecciona estrategia de memoria (FF o BF): ";
+        if (!(cin >> estrategia)) return 0;
+        estrategia = to_upper_copy(estrategia);
+        if (estrategia == "FF" || estrategia == "BF") break;
+        cout << "Opción inválida.\n";
+    }
+
     int m = read_int("Número de solicitudes de memoria: ", 0);
     for (int i = 0; i < m; i++) {
         cout << "\n-- Solicitud " << (i+1) << " --\n";
         int pid = read_int("PID del proceso: ");
         long tam = read_int("Tamaño solicitado: ", 1);
-        if (first_fit(memoria, pid, tam))
-            cout << "Asignación OK\n";
-        else
-            cout << "Fallo de asignación\n";
+        bool ok;
+        if (estrategia == "FF") ok = first_fit(memoria, pid, tam);
+        else ok = best_fit(memoria, pid, tam);
+
+        if (ok) cout << "Asignación OK\n";
+        else cout << "Fallo de asignación\n";
         mostrar_memoria(memoria);
     }
 

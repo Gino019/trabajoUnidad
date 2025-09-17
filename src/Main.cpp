@@ -59,6 +59,53 @@ void ejecutar_FCFS(vector<Process> &procs) {
     }
 }
 
+// ---------- Algoritmo SPN (SJF no expropiativo) ----------
+void ejecutar_SPN(vector<Process> &procs) {
+    // ordenar inicialmente por llegada
+    sort(procs.begin(), procs.end(), [](const Process &a, const Process &b){
+        return a.llegada < b.llegada;
+    });
+
+    int tiempo = 0;
+    vector<Process*> listaListos;
+    int completados = 0;
+    int n = procs.size();
+
+    while (completados < n) {
+        // agregar procesos que ya llegaron
+        for (auto &p : procs) {
+            if (p.inicio == -1 && p.llegada <= tiempo) {
+                bool yaEnLista = false;
+                for (auto *q : listaListos)
+                    if (q->pid == p.pid) yaEnLista = true;
+                if (!yaEnLista) listaListos.push_back(&p);
+            }
+        }
+
+        if (listaListos.empty()) {
+            // si no hay listos, avanzar tiempo
+            tiempo++;
+            continue;
+        }
+
+        // elegir el proceso con menor servicio
+        auto it = min_element(listaListos.begin(), listaListos.end(),
+            [](Process* a, Process* b){ return a->servicio < b->servicio; });
+
+        Process* p = *it;
+        listaListos.erase(it);
+
+        p->inicio = max(tiempo, p->llegada);
+        p->fin = p->inicio + p->servicio;
+        p->respuesta = p->inicio - p->llegada;
+        p->retorno = p->fin - p->llegada;
+        p->espera = p->retorno - p->servicio;
+
+        tiempo = p->fin;
+        completados++;
+    }
+}
+
 // ---------- Mostrar tabla ----------
 void mostrar_tabla(const vector<Process> &procs) {
     cout << left << setw(6) << "PID" 
@@ -96,7 +143,16 @@ void mostrar_tabla(const vector<Process> &procs) {
 }
 
 int main() {
-    cout << "Simulador SOI U01 - Paso 2: FCFS\n\n";
+    cout << "Simulador SOI U01 - Paso 3: FCFS y SPN\n\n";
+
+    string algoritmo;
+    while (true) {
+        cout << "Selecciona algoritmo (FCFS o SPN): ";
+        if (!(cin >> algoritmo)) return 0;
+        algoritmo = to_upper_copy(algoritmo);
+        if (algoritmo == "FCFS" || algoritmo == "SPN") break;
+        cout << "Opción inválida.\n";
+    }
 
     int n = read_int("Número de procesos: ", 1);
     vector<Process> procs;
@@ -108,12 +164,13 @@ int main() {
         procs.emplace_back(pid, llegada, servicio);
     }
 
-    // Ejecutar FCFS
-    ejecutar_FCFS(procs);
+    if (algoritmo == "FCFS")
+        ejecutar_FCFS(procs);
+    else
+        ejecutar_SPN(procs);
 
-    cout << "\nSalida (tabla completa - FCFS):\n\n";
+    cout << "\nSalida (tabla completa - " << algoritmo << "):\n\n";
     mostrar_tabla(procs);
 
-    cout << "\n(Paso 2 completado: FCFS implementado)\n";
     return 0;
 }

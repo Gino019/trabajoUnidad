@@ -1,4 +1,3 @@
-// src/main.cpp
 #include <iostream>
 #include <vector>
 #include <string>
@@ -6,9 +5,11 @@
 #include <algorithm>
 #include <iomanip>
 #include <queue>
-
 using namespace std;
 
+// -------------------------
+// Estructuras y funciones CPU
+// -------------------------
 struct Process {
     int pid;
     int llegada;
@@ -48,13 +49,12 @@ string to_upper_copy(string s) {
 // ---------- Algoritmo FCFS ----------
 void ejecutar_FCFS(vector<Process> &procs) {
     sort(procs.begin(), procs.end(), [](const Process &a, const Process &b) {
-        if (a.llegada != b.llegada) return a.llegada < b.llegada;
-        return a.pid < b.pid;
+        return a.llegada < b.llegada;
     });
 
     int tiempo = 0;
     for (auto &p : procs) {
-        if (tiempo < p.llegada) tiempo = p.llegada; // CPU ociosa
+        if (tiempo < p.llegada) tiempo = p.llegada;
         p.inicio = tiempo;
         p.fin = tiempo + p.servicio;
         p.respuesta = p.inicio - p.llegada;
@@ -67,19 +67,17 @@ void ejecutar_FCFS(vector<Process> &procs) {
 // ---------- Algoritmo SPN (SJF no expropiativo) ----------
 void ejecutar_SPN(vector<Process> &procs) {
     sort(procs.begin(), procs.end(), [](const Process &a, const Process &b) {
-        if (a.llegada != b.llegada) return a.llegada < b.llegada;
-        return a.servicio < b.servicio;
+        return a.llegada < b.llegada;
     });
 
     int tiempo = 0;
-    int n = (int)procs.size();
+    int n = procs.size();
     vector<bool> added(n, false);
     vector<Process *> listaListos;
     int completados = 0;
 
     while (completados < n) {
-        // añadir procesos que ya llegaron y no fueron añadidos
-        for (int i = 0; i < n; ++i) {
+        for (int i = 0; i < n; i++) {
             if (!added[i] && procs[i].llegada <= tiempo) {
                 listaListos.push_back(&procs[i]);
                 added[i] = true;
@@ -87,19 +85,14 @@ void ejecutar_SPN(vector<Process> &procs) {
         }
 
         if (listaListos.empty()) {
-            // si no hay listos, avanzar hasta la próxima llegada
-            int nextArrival = numeric_limits<int>::max();
-            for (int i = 0; i < n; ++i)
-                if (!added[i]) nextArrival = min(nextArrival, procs[i].llegada);
-            if (nextArrival == numeric_limits<int>::max()) break;
-            tiempo = max(tiempo + 1, nextArrival);
+            tiempo++;
             continue;
         }
 
-        // elegir el proceso con menor tiempo de servicio
         auto it = min_element(listaListos.begin(), listaListos.end(),
-                              [](Process *a, Process *b) { return a->servicio < b->servicio; });
-
+                              [](Process *a, Process *b) {
+                                  return a->servicio < b->servicio;
+                              });
         Process *p = *it;
         listaListos.erase(it);
 
@@ -117,50 +110,42 @@ void ejecutar_SPN(vector<Process> &procs) {
 // ---------- Algoritmo Round Robin ----------
 void ejecutar_RR(vector<Process> &procs, int quantum) {
     sort(procs.begin(), procs.end(), [](const Process &a, const Process &b) {
-        if (a.llegada != b.llegada) return a.llegada < b.llegada;
-        return a.pid < b.pid;
+        return a.llegada < b.llegada;
     });
 
-    int n = (int)procs.size();
     int tiempo = 0;
-    int idx = 0;
-    int completados = 0;
+    int idx = 0, completados = 0;
+    int n = procs.size();
     queue<Process *> cola;
 
     while (completados < n) {
-        // agregar procesos que llegan hasta el tiempo actual
         while (idx < n && procs[idx].llegada <= tiempo) {
             cola.push(&procs[idx]);
             idx++;
         }
 
         if (cola.empty()) {
-            // si no hay procesos listos, avanzar al siguiente arribo
-            if (idx < n) tiempo = procs[idx].llegada;
-            else break;
+            tiempo++;
             continue;
         }
 
         Process *p = cola.front();
         cola.pop();
 
-        if (p->inicio == -1) p->inicio = tiempo; // primera vez que obtiene CPU
+        if (p->inicio == -1) p->inicio = tiempo;
 
         int uso = min(quantum, p->restante);
         p->restante -= uso;
         tiempo += uso;
 
-        // añadir procesos que arribaron mientras este proceso corría
         while (idx < n && procs[idx].llegada <= tiempo) {
             cola.push(&procs[idx]);
             idx++;
         }
 
         if (p->restante > 0) {
-            // vuelve a la cola
             cola.push(p);
         } else {
-            // terminó
             p->fin = tiempo;
             p->respuesta = p->inicio - p->llegada;
             p->retorno = p->fin - p->llegada;
@@ -183,9 +168,8 @@ void mostrar_tabla(const vector<Process> &procs) {
          << "\n";
     cout << string(76, '-') << "\n";
 
-    double prom_resp = 0.0, prom_esp = 0.0, prom_ret = 0.0;
-    int n = (int)procs.size();
-    for (const auto &p : procs) {
+    double prom_resp = 0, prom_esp = 0, prom_ret = 0;
+    for (auto &p : procs) {
         cout << setw(6) << p.pid
              << setw(10) << p.llegada
              << setw(10) << p.servicio
@@ -199,21 +183,93 @@ void mostrar_tabla(const vector<Process> &procs) {
         prom_esp += p.espera;
         prom_ret += p.retorno;
     }
-
+    int n = procs.size();
     if (n > 0) {
         cout << fixed << setprecision(2);
-        cout << "\nPromedios: "
-             << "Respuesta=" << (prom_resp / n)
-             << ", Espera=" << (prom_esp / n)
-             << ", Retorno=" << (prom_ret / n)
-             << "\n";
+        cout << "\nPromedios: Respuesta=" << prom_resp / n
+             << ", Espera=" << prom_esp / n
+             << ", Retorno=" << prom_ret / n << "\n";
         cout.unsetf(ios::fixed);
     }
 }
 
-int main() {
-    cout << "Simulador SOI U01 - FCFS, SPN y RR (corregido)\n\n";
+// -------------------------
+// Estructuras y funciones MEMORIA (First-Fit)
+// -------------------------
+struct Block {
+    long inicio;
+    long tam;
+    bool libre;
+    int pid; // -1 si libre
 
+    Block(long i=0, long t=0, bool l=true, int p=-1)
+        : inicio(i), tam(t), libre(l), pid(p) {}
+};
+
+vector<Block> init_mem(long total) {
+    vector<Block> mem;
+    mem.push_back(Block(0, total, true, -1));
+    return mem;
+}
+
+bool first_fit(vector<Block> &mem, int pid, long tam) {
+    for (size_t i = 0; i < mem.size(); i++) {
+        if (mem[i].libre && mem[i].tam >= tam) {
+            long sobrante = mem[i].tam - tam;
+            mem[i].libre = false;
+            mem[i].pid = pid;
+            mem[i].tam = tam;
+            if (sobrante > 0) {
+                Block nuevo(mem[i].inicio + tam, sobrante, true, -1);
+                mem.insert(mem.begin() + i + 1, nuevo);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+void liberar(vector<Block> &mem, int pid) {
+    for (auto &b : mem) {
+        if (!b.libre && b.pid == pid) {
+            b.libre = true;
+            b.pid = -1;
+        }
+    }
+    // fusionar bloques libres
+    for (size_t i = 0; i + 1 < mem.size();) {
+        if (mem[i].libre && mem[i+1].libre) {
+            mem[i].tam += mem[i+1].tam;
+            mem.erase(mem.begin() + i + 1);
+        } else {
+            i++;
+        }
+    }
+}
+
+void mostrar_memoria(const vector<Block> &mem) {
+    cout << "\nEstado de la memoria:\n";
+    cout << left << setw(8) << "Inicio"
+         << setw(10) << "Tamaño"
+         << setw(8) << "Libre"
+         << setw(6) << "PID" << "\n";
+    cout << string(36, '-') << "\n";
+    for (auto &b : mem) {
+        cout << setw(8) << b.inicio
+             << setw(10) << b.tam
+             << setw(8) << (b.libre ? "Si" : "No")
+             << setw(6) << (b.libre ? -1 : b.pid)
+             << "\n";
+    }
+}
+
+// -------------------------
+// Main
+// -------------------------
+int main() {
+    cout << "Simulador SOI U01 - CPU y Memoria\n\n";
+
+    // ---- CPU ----
     string algoritmo;
     while (true) {
         cout << "Selecciona algoritmo (FCFS, SPN o RR): ";
@@ -225,25 +281,45 @@ int main() {
 
     int n = read_int("Número de procesos: ", 1);
     vector<Process> procs;
-    for (int i = 0; i < n; ++i) {
-        cout << "\n-- Proceso " << (i + 1) << " --\n";
+    for (int i = 0; i < n; i++) {
+        cout << "\n-- Proceso " << (i+1) << " --\n";
         int pid = read_int("PID (entero): ");
         int llegada = read_int("Llegada (>=0): ", 0);
         int servicio = read_int("Servicio (>=1): ", 1);
         procs.emplace_back(pid, llegada, servicio);
     }
 
-    if (algoritmo == "FCFS") {
-        ejecutar_FCFS(procs);
-    } else if (algoritmo == "SPN") {
-        ejecutar_SPN(procs);
-    } else { // RR
+    if (algoritmo == "FCFS") ejecutar_FCFS(procs);
+    else if (algoritmo == "SPN") ejecutar_SPN(procs);
+    else {
         int quantum = read_int("Quantum (>=1): ", 1);
         ejecutar_RR(procs, quantum);
     }
 
     cout << "\nSalida (tabla completa - " << algoritmo << "):\n\n";
     mostrar_tabla(procs);
+
+    // ---- MEMORIA ----
+    long memoria_total = read_int("\nTamaño total de memoria (bytes): ", 1);
+    vector<Block> memoria = init_mem(memoria_total);
+
+    int m = read_int("Número de solicitudes de memoria: ", 0);
+    for (int i = 0; i < m; i++) {
+        cout << "\n-- Solicitud " << (i+1) << " --\n";
+        int pid = read_int("PID del proceso: ");
+        long tam = read_int("Tamaño solicitado: ", 1);
+        if (first_fit(memoria, pid, tam))
+            cout << "Asignación OK\n";
+        else
+            cout << "Fallo de asignación\n";
+        mostrar_memoria(memoria);
+    }
+
+    int liberar_pid = read_int("\nPID a liberar (o -1 para no liberar): ");
+    if (liberar_pid != -1) {
+        liberar(memoria, liberar_pid);
+        mostrar_memoria(memoria);
+    }
 
     return 0;
 }
